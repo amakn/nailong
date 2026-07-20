@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>📦 你有一个来自奶龙的快递</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  /* ==================== 全局 ==================== */
+  body {
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(180deg, #fff8e7 0%, #fef3c7 30%, #fde68a 60%, #fef9c3 100%);
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---- 浮动小星星 ---- */
+  .stars-bg {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    font-size: 20px;
+    animation: starFloat 7s ease-in-out infinite;
+    opacity: 0.5;
+  }
+  @keyframes starFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-30px) rotate(180deg); }
+  }
+
+  /* ==================== 弹窗 ==================== */
+  .modal-overlay {
+    position: relative; z-index: 10;
+    width: 90%; max-width: 380px;
+  }
+  .modal-card {
+    background: #fffef9;
+    border-radius: 24px;
+    padding: 32px 24px 26px;
+    text-align: center;
+    box-shadow: 0 16px 48px rgba(180, 120, 40, 0.2), 0 0 0 2px #fde68a inset;
+    animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+  @keyframes popIn {
+    0%   { transform: scale(0.3) translateY(30px); opacity: 0; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+  .modal-card.shake {
+    animation: shake 0.5s ease-in-out;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%  { transform: translateX(-10px); }
+    40%  { transform: translateX(10px); }
+    60%  { transform: translateX(-8px); }
+    80%  { transform: translateX(6px); }
+  }
+
+  .modal-char {
+    width: 120px; height: 120px;
+    object-fit: contain;
+    margin-bottom: 10px;
+    animation: bounce 2s ease-in-out infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .modal-title {
+    font-size: 20px; font-weight: 700; color: #92400e; margin-bottom: 4px;
+  }
+  .modal-sub  {
+    font-size: 13px; color: #a8a29e; margin-bottom: 6px;
+  }
+  .modal-hint {
+    font-size: 13px; color: #d97706; margin-bottom: 14px;
+  }
+  .modal-hint b {
+    background: #fef3c7; padding: 3px 10px; border-radius: 10px; color: #b45309;
+  }
+
+  .modal-input {
+    width: 100%; padding: 13px 18px;
+    border: 2px solid #fde68a; border-radius: 50px;
+    font-size: 15px; text-align: center; outline: none;
+    background: #fffbeb; color: #333;
+    transition: all 0.3s;
+  }
+  .modal-input:focus {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 4px rgba(245,158,11,0.1);
+  }
+  .modal-input.error {
+    border-color: #ef4444; background: #fef2f2;
+  }
+
+  .error-msg {
+    color: #ef4444; font-size: 12px; min-height: 18px; margin: 4px 0;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .error-msg.show { opacity: 1; }
+
+  .modal-btn {
+    width: 100%; padding: 13px; border: none; border-radius: 50px;
+    font-size: 16px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    cursor: pointer; letter-spacing: 2px;
+    box-shadow: 0 6px 20px rgba(245,158,11,0.35);
+    transition: all 0.3s;
+  }
+  .modal-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(245,158,11,0.45); }
+  .modal-btn:active { transform: translateY(0); }
+
+  /* ==================== 漫画阅读器 ==================== */
+  .comic-viewer {
+    display: none;
+    position: relative; z-index: 10;
+    width: 92%; max-width: 400px;
+  }
+  .comic-viewer.show {
+    display: block;
+    animation: fadeUp 0.6s ease forwards;
+  }
+  @keyframes fadeUp {
+    0%   { opacity: 0; transform: translateY(30px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+
+  .comic-page {
+    display: none;
+    background: #fffef9;
+    border-radius: 20px;
+    padding: 28px 22px 22px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(180,120,40,0.18);
+    border: 2px solid #fde68a;
+    position: relative;
+    min-height: 420px;
+  }
+  .comic-page.active {
+    display: block;
+    animation: pageFlip 0.4s ease;
+  }
+  @keyframes pageFlip {
+    0%   { transform: rotateY(-10deg); opacity: 0.5; }
+    100% { transform: rotateY(0); opacity: 1; }
+  }
+
+  .page-num {
+    position: absolute; top: 12px; left: 16px;
+    font-size: 11px; color: #d4a574; font-weight: 600;
+  }
+
+  .comic-img-wrap {
+    width: 100%; height: 200px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 16px;
+    background: #fffbeb;
+    border-radius: 14px;
+    border: 1px dashed #fde68a;
+    position: relative;
+    overflow: hidden;
+  }
+  .comic-img-wrap img {
+    max-width: 100%; max-height: 100%;
+    object-fit: contain;
+  }
+  .comic-img-wrap .scene-emoji {
+    font-size: 80px;
+  }
+
+  .comic-text {
+    font-size: 15px; line-height: 1.8; color: #444;
+    padding: 0 4px;
+  }
+
+  /* ---- 第七页信封 ---- */
+  .letter-box {
+    display: inline-block;
+    background: #fff; border: 2px solid #fcd34d;
+    border-radius: 16px; padding: 20px 16px;
+    margin: 8px 0; cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+    position: relative;
+  }
+  .letter-box:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  }
+  .letter-stamp {
+    font-size: 40px; display: block; margin-bottom: 6px;
+  }
+  .letter-hint {
+    font-size: 13px; color: #d97706; font-weight: 600;
+  }
+
+  /* 信封打开后 */
+  .letter-open {
+    display: none;
+    text-align: center;
+    animation: fadeUp 0.5s ease;
+  }
+  .letter-open.show { display: block; }
+
+  .douyin-qr {
+    width: 180px; height: 180px;
+    border-radius: 14px; border: 3px solid #fcd34d;
+    margin: 10px auto; display: block;
+    object-fit: contain;
+    background: #fff;
+  }
+  .douyin-text {
+    font-size: 16px; font-weight: 700; color: #92400e;
+    margin-top: 10px;
+  }
+  .douyin-sub {
+    font-size: 13px; color: #999; margin-top: 4px;
+  }
+
+  /* ==================== 导航 ==================== */
+  .comic-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 14px; gap: 10px;
+  }
+  .nav-btn {
+    flex: 1; padding: 12px; border: none; border-radius: 50px;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: all 0.3s; text-align: center;
+  }
+  .nav-prev {
+    background: #fef3c7; color: #b45309;
+  }
+  .nav-prev:hover { background: #fde68a; }
+  .nav-next {
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: #fff; box-shadow: 0 4px 15px rgba(245,158,11,0.25);
+  }
+  .nav-next:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(245,158,11,0.35); }
+  .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+  .page-dots {
+    display: flex; justify-content: center; gap: 6px; margin-top: 12px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #ddd; transition: all 0.3s;
+  }
+  .dot.active { background: #f59e0b; width: 24px; border-radius: 10px; }
+
+  /* ==================== 彩带 ==================== */
+  .confetti-wrap {
+    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none; z-index: 30;
+  }
+  .confetti-wrap.active { display: block; }
+  .confetti-piece {
+    position: absolute; width: 12px; height: 12px; border-radius: 3px;
+    animation: confettiFall 3s ease-out forwards;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(-10vh) rotate(0deg) scale(1); opacity: 1; }
+    100% { transform: translateY(105vh) rotate(720deg) scale(0.2); opacity: 0; }
+  }
+
+  /* ==================== 响应式 ==================== */
+  @media (max-width: 380px) {
+    .modal-card { padding: 24px 16px 20px; }
+    .modal-char { width: 90px; height: 90px; }
+    .modal-title { font-size: 17px; }
+    .comic-page { padding: 20px 14px 16px; min-height: 360px; }
+    .comic-img-wrap { height: 150px; }
+    .comic-text { font-size: 13px; }
+    .douyin-qr { width: 140px; height: 140px; }
+  }
+
+  /* ==================== 触摸滑动 ==================== */
+  .comic-page {
+    touch-action: pan-y;
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== 星空背景 ========== -->
+<div class="stars-bg" id="starsBg"></div>
+
+<!-- ========== 彩带 ========== -->
+<div class="confetti-wrap" id="confettiWrap"></div>
+
+<!-- ==================== 弹窗 ==================== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-card" id="modalCard">
+    <!-- 奶龙头像（替换为你的奶龙图片） -->
+    <img class="modal-char"
+         src=""
+         alt="奶龙"
+         id="nailongImg"
+         onerror="this.style.display='none'">
+
+    <div class="modal-title">📦 你有一个来自奶龙的快递</div>
+    <div class="modal-sub">一只小奶龙送来的，要签收吗？</div>
+    <div class="modal-hint">
+      输入暗号 <b>「什么快递」</b> 签收
+    </div>
+
+    <input type="text" class="modal-input" id="answerInput"
+           placeholder="在这里输入..." autocomplete="off">
+    <div class="error-msg" id="errorMsg">📦 暗号不对，奶龙还在等你签收呢~</div>
+
+    <button class="modal-btn" id="submitBtn">✍️ 签收快递</button>
+  </div>
+</div>
+
+<!-- ==================== 漫画阅读器 ==================== -->
+<div class="comic-viewer" id="comicViewer">
+
+  <!-- ===== 第1页 ===== -->
+  <div class="comic-page active" data-page="1">
+    <span class="page-num">1 / 7</span>
+    <div class="comic-img-wrap">
+      <span class="scene-emoji">🌳🐉☀️</span>
+    </div>
+    <div class="comic-text">
+      一个晴朗的下午，奶龙正在森林里晒太阳……<br>
+      突然「砰」的一声——<br>
+      一个快递盒砸在它头上！📦
+    </div>
+  </div>
+
+  <!-- ===== 第2页 ===== -->
+  <div class="comic-page" data-page="2">
+    <span class="page-num">2 / 7</span>
+    <div class="comic-img-wrap">
+      <span class="scene-emoji">📦🐉🔍</span>
+    </div>
+    <div class="comic-text">
+      奶龙揉揉脑袋，捡起盒子一看——<br>
+      上面贴着便签：<br>
+      <b>「快递员迷路了，需要一个好心人帮忙签收~」</b>
+    </div>
+  </div>
+
+  <!-- ===== 第3页 ===== -->
+  <div class="comic-page" data-page="3">
+    <span class="page-num">3 / 7</span>
+    <div class="comic-img-wrap">
+      <span class="scene-emoji">🗺️⭐📜</span>
+    </div>
+    <div class="comic-text">
+      奶龙打开盒子，里面有一张星星地图<br>
+      和一行小字：<br>
+      <b>「跟着星星走，把快递送到那个人手里」</b><br>
+      「那个人？是谁呀？」奶龙挠挠头
+    </div>
+  </div>
+
+  <!-- ===== 第4页 ===== -->
+  <div class="comic-page" data-page="4">
+    <span class="page-num">4 / 7</span>
+    <div class="comic-img-wrap">
+      <span class="scene-emoji">🌻🌊✨🐉</span>
+    </div>
+    <div class="comic-text">
+      奶龙背上快递出发了！<br>
+      穿过金黄的花海🌻<br>
+      跨过亮晶晶的小溪🌊<br>
+      头顶的星星一闪一闪，为它指路✨
+    </div>
+  </div>
+
+  <!-- ===== 第5页 ===== -->
+  <div class="comic-page" data-page="5">
+    <span class="page-num">5 / 7</span>
+    <div class="comic-img-wrap">
+      <span class="scene-emoji">🚪🏠👋</span>
+    </div>
+    <div class="comic-text">
+      终于，奶龙来到一扇门前。<br>
+      门牌上写着：<br>
+      <b>「给在看这个故事的女孩👋」</b><br>
+      「咦？好像就是这里！」
+    </div>
+  </div>
+
+  <!-- ===== 第6页 ===== -->
+  <div class="comic-page" data-page="6">
+    <span class="page-num">6 / 7</span>
+    <div class="comic-img-wrap">
+      <span class="scene-emoji">💌🐉✨</span>
+    </div>
+    <div class="comic-text">
+      奶龙轻轻推开门——<br>
+      房间里空空的，只有一封信静静躺着。<br>
+      <b>「原来这就是快递啊，一封信！」</b><br>
+      奶龙小心地把信捧起来……
+    </div>
+  </div>
+
+  <!-- ===== 第7页 ===== -->
+  <div class="comic-page" data-page="7">
+    <span class="page-num">7 / 7</span>
+    <div class="comic-img-wrap">
+      <span class="scene-emoji">✉️💛</span>
+    </div>
+
+    <!-- 未打开的信封 -->
+    <div class="letter-box" id="letterBox" onclick="openLetter()">
+      <span class="letter-stamp">💌</span>
+      <span class="letter-hint">👆 点击打开信封</span>
+    </div>
+
+    <!-- 打开后的内容 -->
+    <div class="letter-open" id="letterOpen">
+      <div class="comic-text" style="margin-bottom:12px;">
+        <b>「嘿，派奶龙跑这趟的就是我。<br>认识一下？你要加我抖音不？」</b>
+      </div>
+
+      <!-- ★★★ 抖音码图片 ★★★ -->
+      <img class="douyin-qr"
+           id="douyinQr"
+           src=""
+           alt="抖音码"
+           onerror="this.style.display='none'; document.getElementById('qrPlaceholder').style.display='block';">
+
+      <!-- 抖音码占位（没图时显示） -->
+      <div id="qrPlaceholder" style="display:none; width:180px; height:180px; border-radius:14px; border:3px dashed #fcd34d; margin:10px auto; display:flex; align-items:center; justify-content:center; color:#d4a574; font-size:13px;">
+        📷<br>抖音码
+      </div>
+
+      <div class="douyin-text">扫一扫，加个好友吧~</div>
+      <div class="douyin-sub">奶龙快递 · 使命必达 ✅</div>
+    </div>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <div class="comic-nav">
+    <button class="nav-btn nav-prev" id="btnPrev" disabled>◀ 上一页</button>
+    <button class="nav-btn nav-next" id="btnNext">下一页 ▶</button>
+  </div>
+
+  <!-- ===== 页码指示器 ===== -->
+  <div class="page-dots" id="pageDots">
+    <span class="dot active"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+  </div>
+</div>
+
+<!-- ========== 脚本 ========== -->
+<script>
+(function() {
+  // ==================== ★ 配置 ★ ====================
+  const CONFIG = {
+    passphrase: '什么快递',       // 暗号
+    douyinQrSrc: 'douyin-qr.jpg',         // 抖音码图片
+    nailongImgSrc: 'nailong-char.jpg',    // 奶龙形象图
+  };
+
+  // ==================== 初始化 ====================
+  document.getElementById('douyinQr').src = CONFIG.douyinQrSrc;
+  const nailongImg = document.getElementById('nailongImg');
+  nailongImg.src = CONFIG.nailongImgSrc;
+
+  // ==================== 星空背景 ====================
+  const starsBg = document.getElementById('starsBg');
+  const starEmojis = ['⭐','✨','🌟','💫','🟡'];
+  for (let i = 0; i < 25; i++) {
+    const s = document.createElement('span');
+    s.className = 'star';
+    s.textContent = starEmojis[Math.floor(Math.random() * starEmojis.length)];
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top  = Math.random() * 100 + '%';
+    s.style.animationDelay = Math.random() * 8 + 's';
+    s.style.animationDuration = (Math.random() * 5 + 5) + 's';
+    s.style.fontSize = (Math.random() * 14 + 12) + 'px';
+    starsBg.appendChild(s);
+  }
+
+  // ==================== 彩带 ====================
+  function confetti() {
+    const wrap = document.getElementById('confettiWrap');
+    wrap.classList.add('active');
+    wrap.innerHTML = '';
+    const colors = ['#fbbf24','#f59e0b','#fcd34d','#fde68a','#fef3c7',
+                    '#d97706','#eab308','#f97316','#f472b6','#a78bfa'];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 60; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.left = Math.random() * 100 + '%';
+      el.style.top  = -(Math.random() * 30) + 'px';
+      el.style.width  = (Math.random() * 8 + 6) + 'px';
+      el.style.height = (Math.random() * 8 + 6) + 'px';
+      el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      el.style.animationDelay = Math.random() * 1 + 's';
+      el.style.animationDuration = (Math.random() * 2 + 2.5) + 's';
+      frag.appendChild(el);
+    }
+    wrap.appendChild(frag);
+    setTimeout(function() { wrap.classList.remove('active'); wrap.innerHTML = ''; }, 3500);
+  }
+
+  // ==================== 弹窗逻辑 ====================
+  const modalOverlay = document.getElementById('modalOverlay');
+  const modalCard    = document.getElementById('modalCard');
+  const answerInput  = document.getElementById('answerInput');
+  const errorMsg     = document.getElementById('errorMsg');
+  const submitBtn    = document.getElementById('submitBtn');
+  const comicViewer  = document.getElementById('comicViewer');
+
+  function doUnlock() {
+    modalOverlay.style.display = 'none';
+    comicViewer.classList.add('show');
+    confetti();
+    goToPage(1);
+    setTimeout(function() { answerInput.blur(); }, 100);
+  }
+
+  function tryUnlock() {
+    const val = answerInput.value.trim();
+    if (val === CONFIG.passphrase) {
+      doUnlock();
+    } else {
+      modalCard.classList.remove('shake');
+      void modalCard.offsetWidth;
+      modalCard.classList.add('shake');
+      answerInput.classList.add('error');
+      errorMsg.classList.add('show');
+      answerInput.select();
+      setTimeout(function() {
+        answerInput.classList.remove('error');
+        errorMsg.classList.remove('show');
+      }, 2000);
+    }
+  }
+
+  submitBtn.addEventListener('click', tryUnlock);
+  answerInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); tryUnlock(); }
+  });
+  answerInput.addEventListener('input', function() {
+    if (answerInput.classList.contains('error')) {
+      answerInput.classList.remove('error');
+      errorMsg.classList.remove('show');
+    }
+  });
+  setTimeout(function() { answerInput.focus(); }, 600);
+
+  // ==================== 漫画翻页 ====================
+  const pages    = document.querySelectorAll('.comic-page');
+  const btnPrev  = document.getElementById('btnPrev');
+  const btnNext  = document.getElementById('btnNext');
+  const dots     = document.querySelectorAll('#pageDots .dot');
+  const totalPages = pages.length;
+  let currentPage = 1;
+
+  function goToPage(n) {
+    if (n < 1 || n > totalPages) return;
+    pages.forEach(function(p) { p.classList.remove('active'); });
+    pages[n - 1].classList.add('active');
+    dots.forEach(function(d) { d.classList.remove('active'); });
+    dots[n - 1].classList.add('active');
+
+    btnPrev.disabled = (n === 1);
+    if (n === totalPages) {
+      btnNext.textContent = '🎉 完';
+      btnNext.disabled = false;
+      btnNext.onclick = null; // 最后一页不需要翻页
+    } else {
+      btnNext.textContent = '下一页 ▶';
+      btnNext.disabled = false;
+      btnNext.onclick = function() { goToPage(n + 1); };
+    }
+    currentPage = n;
+  }
+
+  btnPrev.addEventListener('click', function() {
+    if (currentPage > 1) goToPage(currentPage - 1);
+  });
+  btnNext.addEventListener('click', function() {
+    if (currentPage < totalPages) goToPage(currentPage + 1);
+  });
+
+  // 圆点点击
+  dots.forEach(function(dot, i) {
+    dot.addEventListener('click', function() { goToPage(i + 1); });
+  });
+
+  // ==================== 触摸滑动 ====================
+  let touchStartX = 0, touchStartY = 0;
+  document.addEventListener('touchstart', function(e) {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener('touchend', function(e) {
+    if (!comicViewer.classList.contains('show')) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+      if (dx < 0 && currentPage < totalPages) {
+        goToPage(currentPage + 1);
+      } else if (dx > 0 && currentPage > 1) {
+        goToPage(currentPage - 1);
+      }
+    }
+  });
+
+  // ==================== 第7页信封打开 ====================
+  window.openLetter = function() {
+    document.getElementById('letterBox').style.display = 'none';
+    document.getElementById('letterOpen').classList.add('show');
+    confetti();
+  };
+
+})();
+</script>
+</body>
+</html>
